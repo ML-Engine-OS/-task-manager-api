@@ -141,6 +141,40 @@
     50% { box-shadow: 0 0 20px var(--accent), 0 0 40px rgba(124,106,247,0.3); transform: scale(1.2); }
   }
   .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .topbar-center { flex: 1; margin: 0 20px; }
+  .search-bar {
+    width: 100%;
+    max-width: 300px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 20px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .search-bar:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+  }
+  .search-bar::placeholder { color: var(--text-muted); }
+  .theme-toggle {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .theme-toggle:hover { border-color: var(--accent); background: var(--accent-glow); }
   .user-pill { 
     display: flex; align-items: center; gap: 8px;
     background: var(--surface);
@@ -324,6 +358,19 @@
     cursor: pointer;
     transition: border-color 0.2s;
   }
+  .priority-select:focus { border-color: var(--accent); }
+  .tags-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .tags-input:focus { border-color: var(--accent); }
   .priority-select:focus { border-color: var(--accent); }
   .btn-add {
     background: var(--accent);
@@ -847,7 +894,11 @@
         <div class="logo-dot"></div>
         Taskr
       </div>
+      <div class="topbar-center">
+        <input type="text" id="search-input" class="search-bar" placeholder="🔍 Chercher une tâche..." onkeyup="searchTasks()">
+      </div>
       <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">🌙</button>
         <button class="user-pill" onclick="toggleEmailSelector()">
           <div class="avatar" id="user-avatar">?</div>
           <span id="user-label">—</span>
@@ -898,11 +949,18 @@
       <div class="input-wrapper">
         <input type="text" id="task-input" placeholder="Nouvelle tâche…"
           onkeydown="if(event.key==='Enter') addTask()">
+        <input type="text" id="tags-input" placeholder="Tags (séparés par ,)" class="tags-input">
         <select class="priority-select" id="priority-select">
           <option value="">Priorité</option>
           <option value="high">🔴 Haute</option>
           <option value="medium">🟡 Moyenne</option>
           <option value="low">🟢 Basse</option>
+        </select>
+        <select class="priority-select" id="recurrence-select">
+          <option value="none">Pas de répétition</option>
+          <option value="daily">Quotidienne</option>
+          <option value="weekly">Hebdomadaire</option>
+          <option value="monthly">Mensuelle</option>
         </select>
         <button class="btn-add" id="add-btn" onclick="addTask()">Ajouter</button>
       </div>
