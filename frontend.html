@@ -570,6 +570,33 @@
   }
   .action-btn:hover { border-color: var(--red); color: var(--red); background: rgba(248,113,113,0.08); }
 
+  /* Task tags and recurrence badges */
+  .task-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .tag-badge {
+    display: inline-block;
+    background: rgba(124,106,247,0.12);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(124,106,247,0.2);
+  }
+  .recurrence-badge {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(124,106,247,0.12);
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(124,106,247,0.2);
+  }
+
   /* ── EMPTY STATE ── */
   .empty {
     text-align: center;
@@ -1105,6 +1132,14 @@
     const greet = h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
     document.getElementById('hero-greeting').textContent = greet;
     document.getElementById('hero-title').textContent = `${name},\nque fais-tu\naujourd'hui ?`;
+    
+    // Initialize theme and event listeners
+    loadTheme();
+    const searchInput = document.getElementById('search-input');
+    searchInput.addEventListener('input', searchTasks);
+    const themeBtn = document.querySelector('.theme-toggle');
+    themeBtn.addEventListener('click', toggleTheme);
+    
     loadTasks();
   }
 
@@ -1140,6 +1175,97 @@
     }
   });
 
+  // Theme Toggle
+  function toggleTheme() {
+    const root = document.documentElement;
+    const isDark = !root.classList.contains('light');
+    root.classList.toggle('light', isDark);
+    const theme = isDark ? 'light' : 'dark';
+    localStorage.setItem('taskr_theme', theme);
+    if (token) {
+      fetch(`${API}/user/theme/${theme}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    }
+  }
+
+  // Load theme on startup
+  function loadTheme() {
+    const saved = localStorage.getItem('taskr_theme') || 'dark';
+    if (saved === 'light') {
+      document.documentElement.classList.add('light');
+    }
+  }
+
+  // Search tasks
+  function searchTasks() {
+    const query = document.getElementById('search-input').value.trim();
+    if (!query) { 
+      renderTasks();
+      return;
+    }
+    const filtered = tasks.filter(t => 
+      t.title.toLowerCase().includes(query.toLowerCase()) ||
+      t.tags.toLowerCase().includes(query.toLowerCase())
+    );
+    const list = document.getElementById('task-list');
+    if (!filtered.length) {
+      list.innerHTML = `<div class="empty"><div class="empty-icon">✦</div>
+        <div class="empty-title">Aucun résultat</div>
+        <div class="empty-sub">Essaie une autre recherche.</div></div>`;
+      return;
+    }
+    renderFilteredTasks(filtered);
+  }
+
+  function renderFilteredTasks(filtered) {
+    const list = document.getElementById('task-list');
+    list.innerHTML = filtered.map((t, i) => renderTaskHtml(t, i)).join('');
+  }
+
+  function renderTaskHtml(t, i) {
+    const p = t.description || '';
+    const pLabels = { high: 'Haute', medium: 'Moyenne', low: 'Basse' };
+    const pClass = { high: 'p-high', medium: 'p-medium', low: 'p-low' }[p] || 'p-none';
+    const pText = pLabels[p] || '';
+    const time = formatTime(t.id);
+    const tagsHtml = t.tags ? `<div class="task-tags">${t.tags.split(',').map(tag => `<span class="tag-badge">${tag.trim()}</span>`).join('')}</div>` : '';
+    const recurHtml = t.recurrence && t.recurrence !== 'none' ? `<span class="recurrence-badge">🔄 ${t.recurrence}</span>` : '';
+    return `<div class="task-item${t.completed?' done':''}" data-p="${p}" style="animation-delay:${i*40}ms">
+      <div class="checkbox${t.completed?' checked':''}" onclick="toggleTask(${t.id})"></div>
+      <div class="task-body">
+        <div class="task-title">${escHtml(t.title)}</div>
+        <div class="task-meta">
+          <span class="task-time">${time}</span>
+          ${pText ? `<span class="priority-badge ${pClass}">${pText}</span>` : ''}
+          ${recurHtml}
+        </div>
+        ${tagsHtml}
+      </div>
+      <div class="task-actions">
+        <button class="action-btn" onclick="archiveTask(${t.id})" title="Archiver">📦</button>
+        <button class="action-btn" onclick="deleteTask(${t.id})" title="Supprimer">✕</button>
+      </div>
+    </div>`;
+  }
+
+  // Archive task
+  async function archiveTask(id) {
+    try {
+      const r = await fetch(`${API}/tasks/${id}/archive`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!r.ok) throw new Error();
+      tasks = tasks.filter(t => t.id !== id);
+      renderTasks();
+      toast('Tâche archivée ✓');
+    } catch {
+      toast('Erreur archivage.', 'error');
+    }
+  }
+
   /* ── TASKS ── */
   async function loadTasks() {
     try {
@@ -1156,6 +1282,8 @@
     const input = document.getElementById('task-input');
     const priority = document.getElementById('priority-select').value;
     const title = input.value.trim();
+    const tags = document.getElementById('tags-input').value.trim();
+    const recurrence = document.getElementById('recurrence-select').value;
     if (!title) { input.focus(); return; }
     const btn = document.getElementById('add-btn');
     btn.innerHTML = '<span class="spinner"></span>';
@@ -1167,13 +1295,20 @@
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}` 
         },
-        body: JSON.stringify({ title, description: priority || '' })
+        body: JSON.stringify({ 
+          title, 
+          description: priority || '',
+          tags: tags || '',
+          recurrence: recurrence || 'none'
+        })
       });
       if (!r.ok) throw new Error();
       const task = await r.json();
       tasks.unshift(task);
       input.value = '';
       document.getElementById('priority-select').value = '';
+      document.getElementById('tags-input').value = '';
+      document.getElementById('recurrence-select').value = 'none';
       renderTasks();
       toast('Tâche ajoutée ✓');
     } catch {
@@ -1253,6 +1388,8 @@
       const pClass = { high: 'p-high', medium: 'p-medium', low: 'p-low' }[p] || 'p-none';
       const pText = pLabels[p] || '';
       const time = formatTime(t.id);
+      const tagsHtml = t.tags ? `<div class="task-tags">${t.tags.split(',').map(tag => `<span class="tag-badge">${tag.trim()}</span>`).join('')}</div>` : '';
+      const recurHtml = t.recurrence && t.recurrence !== 'none' ? `<span class="recurrence-badge">🔄 ${t.recurrence}</span>` : '';
       return `<div class="task-item${t.completed?' done':''}" data-p="${p}" style="animation-delay:${i*40}ms">
         <div class="checkbox${t.completed?' checked':''}" onclick="toggleTask(${t.id})"></div>
         <div class="task-body">
@@ -1260,9 +1397,12 @@
           <div class="task-meta">
             <span class="task-time">${time}</span>
             ${pText ? `<span class="priority-badge ${pClass}">${pText}</span>` : ''}
+            ${recurHtml}
           </div>
+          ${tagsHtml}
         </div>
         <div class="task-actions">
+          <button class="action-btn" onclick="archiveTask(${t.id})" title="Archiver">📦</button>
           <button class="action-btn" onclick="deleteTask(${t.id})" title="Supprimer">✕</button>
         </div>
       </div>`;
