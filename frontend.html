@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Task Manager</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 20px; }
+    .task { display: flex; align-items: center; gap: 10px; padding: 8px; border-bottom: 1px solid #eee; }
+    .task.done span { text-decoration: line-through; opacity: 0.5; }
+    button { cursor: pointer; padding: 6px 12px; border-radius: 6px; border: none; background: #6c63ff; color: white; }
+    input { padding: 8px; border: 1px solid #ddd; border-radius: 6px; width: 100%; box-sizing: border-box; margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <h1>🗂 Task Manager</h1>
+  <div id="auth">
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Mot de passe">
+    <button onclick="login()">Connexion</button>
+    <button onclick="register()">S'inscrire</button>
+  </div>
+  <div id="app" style="display:none">
+    <input id="new-task" placeholder="Nouvelle tâche...">
+    <button onclick="addTask()">Ajouter</button>
+    <div id="tasks"></div>
+  </div>
+
+  <script>
+    const API = "http://localhost:8000";
+    let token = "";
+
+    async function register() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      await fetch(`${API}/register?email=${email}&password=${password}`, {method: "POST"});
+      login();
+    }
+
+    async function login() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const res = await fetch(`${API}/token?email=${email}&password=${password}`, {method: "POST"});
+      const data = await res.json();
+      token = data.access_token;
+      document.getElementById("auth").style.display = "none";
+      document.getElementById("app").style.display = "block";
+      loadTasks();
+    }
+
+    async function loadTasks() {
+      const res = await fetch(`${API}/tasks`, {headers: {Authorization: `Bearer ${token}`}});
+      const tasks = await res.json();
+      document.getElementById("tasks").innerHTML = tasks.map(t => `
+        <div class="task ${t.completed ? 'done' : ''}">
+          <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTask(${t.id})">
+          <span>${t.title}</span>
+          <button onclick="deleteTask(${t.id})" style="background:#e74c3c">✕</button>
+        </div>`).join("");
+    }
+
+    async function addTask() {
+      const title = document.getElementById("new-task").value;
+      await fetch(`${API}/tasks?title=${encodeURIComponent(title)}`, {
+        method: "POST", headers: {Authorization: `Bearer ${token}`}
+      });
+      document.getElementById("new-task").value = "";
+      loadTasks();
+    }
+
+    async function toggleTask(id) {
+      await fetch(`${API}/tasks/${id}`, {method: "PUT", headers: {Authorization: `Bearer ${token}`}});
+      loadTasks();
+    }
+
+    async function deleteTask(id) {
+      await fetch(`${API}/tasks/${id}`, {method: "DELETE", headers: {Authorization: `Bearer ${token}`}});
+      loadTasks();
+    }
+  </script>
+</body>
+</html>
