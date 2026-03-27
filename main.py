@@ -14,6 +14,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"],
 
 class AuthRequest(BaseModel):
     email: str
+    username: str = None
     password: str
 
 @app.get("/", response_class=HTMLResponse)
@@ -24,14 +25,17 @@ def read_root():
 # Auth
 @app.post("/register")
 def register(req: AuthRequest, db: Session = Depends(get_db)):
-    return crud.create_user(db, req.email, req.password)
+    try:
+        return crud.create_user(db, req.email, req.username, req.password)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail="Email ou username déjà utilisé")
 
 @app.post("/token")
 def login(req: AuthRequest, db: Session = Depends(get_db)):
     user = crud.authenticate_user(db, req.email, req.password)
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-    return {"access_token": auth.create_token(user.email), "token_type": "bearer"}
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
+    return {"access_token": auth.create_token(user.email), "token_type": "bearer", "username": user.username, "email": user.email}
 
 class TaskRequest(BaseModel):
     title: str

@@ -4,13 +4,13 @@ import models
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-def create_user(db: Session, email: str, password: str):
+def create_user(db: Session, email: str, username: str, password: str):
     hashed = pwd_context.hash(password)
-    user = models.User(email=email, hashed_password=hashed)
+    user = models.User(email=email, username=username, hashed_password=hashed)
     db.add(user)
     db.commit()
     db.refresh(user)
-    return {"id": user.id, "email": user.email}
+    return {"id": user.id, "email": user.email, "username": user.username}
 
 def authenticate_user(db: Session, email: str, password: str):
     user = db.query(models.User).filter(models.User.email == email).first()

@@ -127,7 +127,7 @@
     50% { box-shadow: 0 0 20px var(--accent), 0 0 40px rgba(124,106,247,0.3); transform: scale(1.2); }
   }
   .topbar-right { display: flex; align-items: center; gap: 10px; }
-  .user-pill {
+  .user-pill { 
     display: flex; align-items: center; gap: 8px;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -136,8 +136,39 @@
     font-size: 13px;
     color: var(--text-dim);
     transition: border-color 0.2s, background 0.2s;
+    cursor: pointer;
   }
   .user-pill:hover { border-color: var(--border-hover); background: var(--surface2); }
+  
+  .email-selector {
+    position: absolute;
+    top: 50px;
+    right: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    z-index: 100;
+    min-width: 200px;
+    padding: 8px;
+  }
+  .email-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .email-item {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .email-item:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .email-item.active { background: var(--accent); color: white; border-color: var(--accent); }
   .avatar {
     width: 26px; height: 26px;
     background: linear-gradient(135deg, var(--accent), var(--accent2));
@@ -775,6 +806,10 @@
       <input type="email" id="auth-email" placeholder="vous@example.com" autocomplete="email">
     </div>
     <div class="field">
+      <label>Nom d'utilisateur</label>
+      <input type="text" id="auth-username" placeholder="votre_username" autocomplete="username">
+    </div>
+    <div class="field">
       <label>Mot de passe</label>
       <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password"
         onkeydown="if(event.key==='Enter') submitAuth()">
@@ -799,9 +834,12 @@
         Taskr
       </div>
       <div class="topbar-right">
-        <div class="user-pill">
+        <button class="user-pill" onclick="toggleEmailSelector()">
           <div class="avatar" id="user-avatar">?</div>
           <span id="user-label">—</span>
+        </button>
+        <div id="email-selector" class="email-selector" style="display:none;">
+          <div class="email-list" id="email-list"></div>
         </div>
         <button class="btn-logout" onclick="logout()">Déconnexion</button>
       </div>
@@ -879,6 +917,7 @@
   const API = 'http://localhost:8000';
   let token = localStorage.getItem('taskr_token') || '';
   let userEmail = localStorage.getItem('taskr_email') || '';
+  let userUsername = localStorage.getItem('taskr_username') || '';
   let tasks = [];
   let currentFilter = 'all';
   let authMode = 'login';
@@ -931,10 +970,19 @@
 
   async function submitAuth() {
     const email = document.getElementById('auth-email').value.trim();
+    const username = document.getElementById('auth-username').value.trim();
     const password = document.getElementById('auth-password').value;
     const errEl = document.getElementById('auth-error');
     const btn = document.getElementById('auth-btn');
-    if (!email || !password) { showAuthError('Remplis tous les champs.'); return; }
+    
+    // Check required fields based on mode
+    if (authMode === 'register' && (!email || !password || !username)) { 
+      showAuthError('Remplis tous les champs.'); return; 
+    }
+    if (authMode === 'login' && (!email || !password)) { 
+      showAuthError('Remplis tous les champs.'); return; 
+    }
+    
     btn.innerHTML = '<span class="spinner"></span>';
     btn.disabled = true;
     try {
@@ -942,21 +990,23 @@
         const r = await fetch(`${API}/register`, { 
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ email, username, password })
         });
         if (!r.ok) { const d = await r.json(); throw new Error(d.detail || 'Erreur inscription'); }
       }
       const r = await fetch(`${API}/token`, { 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email, username: username || null, password })
       });
       if (!r.ok) throw new Error('Email ou mot de passe incorrect.');
       const data = await r.json();
       token = data.access_token;
       userEmail = email;
+      userUsername = data.username;
       localStorage.setItem('taskr_token', token);
       localStorage.setItem('taskr_email', email);
+      localStorage.setItem('taskr_username', data.username);
       enterApp();
     } catch(e) {
       showAuthError(e.message);
@@ -975,7 +1025,7 @@
   function enterApp() {
     document.getElementById('auth-screen').style.display = 'none';
     document.getElementById('app-screen').style.display = 'block';
-    const name = userEmail.split('@')[0];
+    const name = userUsername || userEmail.split('@')[0];
     document.getElementById('user-avatar').textContent = name[0].toUpperCase();
     document.getElementById('user-label').textContent = name;
     // Greeting
@@ -987,13 +1037,36 @@
   }
 
   function logout() {
-    token = ''; userEmail = '';
+    token = ''; userEmail = ''; userUsername = '';
     localStorage.removeItem('taskr_token');
     localStorage.removeItem('taskr_email');
+    localStorage.removeItem('taskr_username');
     document.getElementById('app-screen').style.display = 'none';
     document.getElementById('auth-screen').style.display = 'flex';
     toast('À bientôt !', 'success');
   }
+
+  function toggleEmailSelector() {
+    const selector = document.getElementById('email-selector');
+    if (selector.style.display === 'none') {
+      selector.style.display = 'block';
+      // Pour l'instant, affichage simple de l'email actuel
+      document.getElementById('email-list').innerHTML = `
+        <div class="email-item active">${userEmail}</div>
+      `;
+    } else {
+      selector.style.display = 'none';
+    }
+  }
+
+  // Fermer le selector en cliquant ailleurs
+  document.addEventListener('click', (e) => {
+    const selector = document.getElementById('email-selector');
+    const userPill = document.querySelector('.user-pill');
+    if (!userPill?.contains(e.target) && !selector?.contains(e.target)) {
+      selector.style.display = 'none';
+    }
+  });
 
   /* ── TASKS ── */
   async function loadTasks() {
@@ -1126,7 +1199,12 @@
 
   function formatTime(id) {
     const now = new Date();
-    return now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const day = String(now.getDate()).padStart(2, '0');
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const year = now.getFullYear();
+    const hour = String(now.getHours()).padStart(2, '0');
+    const minute = String(now.getMinutes()).padStart(2, '0');
+    return `${day}/${month}/${year} ${hour}:${minute}`;
   }
 
   function escHtml(s) {
