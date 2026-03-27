@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from database import engine, get_db
 import models, crud, auth
@@ -11,6 +12,10 @@ app = FastAPI(title="Task Manager API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"],
     allow_methods=["*"], allow_headers=["*"])
 
+class AuthRequest(BaseModel):
+    email: str
+    password: str
+
 @app.get("/", response_class=HTMLResponse)
 def read_root():
     with open("frontend.html", "r", encoding="utf-8") as f:
@@ -18,15 +23,19 @@ def read_root():
 
 # Auth
 @app.post("/register")
-def register(email: str, password: str, db: Session = Depends(get_db)):
-    return crud.create_user(db, email, password)
+def register(req: AuthRequest, db: Session = Depends(get_db)):
+    return crud.create_user(db, req.email, req.password)
 
 @app.post("/token")
-def login(email: str, password: str, db: Session = Depends(get_db)):
-    user = crud.authenticate_user(db, email, password)
+def login(req: AuthRequest, db: Session = Depends(get_db)):
+    user = crud.authenticate_user(db, req.email, req.password)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     return {"access_token": auth.create_token(user.email), "token_type": "bearer"}
+
+class TaskRequest(BaseModel):
+    title: str
+    description: str = ""
 
 # Tasks
 @app.get("/tasks")
@@ -35,10 +44,9 @@ def get_tasks(db: Session = Depends(get_db),
     return crud.get_tasks(db, current_user.id)
 
 @app.post("/tasks")
-def create_task(title: str, description: str = "",
-                db: Session = Depends(get_db),
+def create_task(req: TaskRequest, db: Session = Depends(get_db),
                 current_user=Depends(auth.get_current_user)):
-    return crud.create_task(db, title, description, current_user.id)
+    return crud.create_task(db, req.title, req.description, current_user.id)
 
 @app.put("/tasks/{task_id}")
 def toggle_task(task_id: int, db: Session = Depends(get_db),

@@ -939,10 +939,18 @@
     btn.disabled = true;
     try {
       if (authMode === 'register') {
-        const r = await fetch(`${API}/register?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`, { method: 'POST' });
+        const r = await fetch(`${API}/register`, { 
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
         if (!r.ok) { const d = await r.json(); throw new Error(d.detail || 'Erreur inscription'); }
       }
-      const r = await fetch(`${API}/token?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`, { method: 'POST' });
+      const r = await fetch(`${API}/token`, { 
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
       if (!r.ok) throw new Error('Email ou mot de passe incorrect.');
       const data = await r.json();
       token = data.access_token;
@@ -1008,8 +1016,14 @@
     btn.innerHTML = '<span class="spinner"></span>';
     btn.disabled = true;
     try {
-      const url = `${API}/tasks?title=${encodeURIComponent(title)}&description=${encodeURIComponent(priority)}`;
-      const r = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      const r = await fetch(`${API}/tasks`, { 
+        method: 'POST', 
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({ title, description: priority || '' })
+      });
       if (!r.ok) throw new Error();
       const task = await r.json();
       tasks.unshift(task);
