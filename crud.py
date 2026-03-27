@@ -24,8 +24,8 @@ def get_user_by_email(db: Session, email: str):
 def get_tasks(db: Session, owner_id: int):
     return db.query(models.Task).filter(models.Task.owner_id == owner_id).all()
 
-def create_task(db: Session, title: str, description: str, owner_id: int):
-    task = models.Task(title=title, description=description, owner_id=owner_id)
+def create_task(db: Session, title: str, description: str, owner_id: int, tags: str = "", recurrence: str = "none"):
+    task = models.Task(title=title, description=description, owner_id=owner_id, tags=tags, recurrence=recurrence)
     db.add(task)
     db.commit()
     db.refresh(task)
